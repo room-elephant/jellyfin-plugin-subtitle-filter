@@ -31,8 +31,10 @@ The plugin cuts the menu down to the languages people read. It is about clutter,
 
 ## What would make it a failure
 
-Showing a different track from the one chosen. A long menu is better than the wrong language, so whenever the plugin is
-unsure it leaves the list alone.
+- Showing a different track from the one chosen.
+- Making a film start later, or transcode when it would have played directly.
+
+A long menu is better than any of these, so whenever the plugin cannot avoid them it leaves the list alone.
 
 ## Behaviour
 
@@ -103,11 +105,40 @@ starting subtitle and built the transcoding address, so the plugin would have to
    its external flag. The web and phone apps look tracks up by position, so the list must keep its length and order.
 3. **Choose the starting subtitle again** with Jellyfin's `SetDefaultAudioAndSubtitleStreamIndices` on the relabelled
    list.
-4. **For the TV app, send subtitles separately.** It finds an embedded track by counting only the subtitle tracks, so
-   hiding one shifts the rest. Before Jellyfin handles its `PlaybackInfo` request, remove the `Embed` subtitle methods
-   from the device profile. Text tracks are then delivered as separate files, matched by index, and image tracks are
-   drawn into the video. **(proposed)** Do this only when the title has a hidden embedded track, so that other titles
-   are played as they are today.
+4. **For the TV app, send subtitles separately when needed.** See below.
+
+### The TV app
+
+It finds an embedded track by counting only the subtitle tracks, so hiding one shifts every track after it. For each
+playback request, the plugin takes the first case that applies:
+
+| Situation | What the plugin does |
+|---|---|
+| No visible embedded track comes after a hidden one | Relabel only. The positions still match |
+| A visible embedded track is image-based | Leave the list unfiltered. Sending it separately would force a transcode |
+| The title is not prepared yet | Leave the list unfiltered. The film starts at once, as it does today |
+| The title is prepared | Relabel, and remove the `Embed` subtitle methods from the device profile |
+
+With the `Embed` methods gone, Jellyfin delivers text tracks as separate files, which the app matches by index. If a
+title has several versions, all the versions in the response must qualify.
+
+### Preparing titles
+
+Jellyfin extracts embedded subtitles the first time one is requested, and must read the whole file to do it. **The TV
+app does not start the film until that finishes.** On a disk that reads 215 MB/s, that is about 50 seconds for 11 GB and
+nearly 5 minutes for 60 GB. So the plugin extracts them in advance:
+
+- A scheduled task uses Jellyfin's own extraction (`ISubtitleEncoder.ExtractAllExtractableSubtitles`) and cache. It
+  handles only titles whose tracks would shift for at least one person, and skips those already prepared.
+- **(proposed)** It runs after each library scan, when the plugin's settings change, and once a night. As with any
+  Jellyfin task, an administrator can change the schedule, run it by hand or turn it off.
+- The plugin records the size and date of each file it prepared, and keeps the record across restarts. A title counts as
+  prepared only while its file is unchanged and the extracted files exist.
+- All of a title's tracks are extracted, not only the visible ones, because Jellyfin extracts them all on request if any
+  is missing.
+
+The first run is long: at most about an hour for the 709 GB of titles with embedded subtitles in the library this was
+designed for. The settings page says how many titles are still waiting.
 
 ### Which apps are filtered
 
@@ -115,14 +146,14 @@ starting subtitle and built the transcoding address, so the plugin would have to
 
 | App | Treatment |
 |---|---|
-| Jellyfin Web | Relabel (to be confirmed, see Evidence) |
-| Jellyfin for Android | Relabel |
-| Jellyfin for Android TV | Relabel, and send subtitles separately |
+| Jellyfin Web | Relabel |
+| Jellyfin for WebOS | Relabel |
+| Jellyfin for Android, also seen as "Jellyfin Android" | Relabel |
+| Jellyfin for Android TV, also seen as "Jellyfin Android TV" and "Android TV" | The TV app rules above |
 | Any other app, or a request with no app name | Not filtered |
 
-An app is added to this list once it passes the acceptance checks below. The webOS app is the first candidate: it
-reports the web player's version number, but it has not been tested. The build must record the exact names each app
-sends; the Android apps have used more than one over time.
+Another app is added once it passes the acceptance checks. From reading their code, the desktop app and Swiftfin (iPhone
+and Apple TV) also count tracks, so relabelling alone would show the wrong language in them.
 
 ### When something goes wrong
 
@@ -131,8 +162,8 @@ sends; the Android apps have used more than one over time.
 
 ## Known limitations
 
-- **TV app, image subtitles:** the server must transcode the video when some tracks are hidden.
-- **TV app, text subtitles:** the server extracts them the first time, which may be slow for a large file. Not measured.
+- **TV app, new titles:** the full list is shown until the title has been prepared.
+- **TV app, image subtitles:** a title keeps its full list if a visible image track comes after a hidden one.
 - **Subtitle manager in the web app:** it reads the same list, so hidden tracks do not appear there. An administrator
   who wants to delete a hidden external subtitle has to give themselves an exception that shows it.
 - **Open pages:** an app may keep using a list it already loaded until the page is refreshed.
@@ -142,24 +173,34 @@ sends; the Android apps have used more than one over time.
 ## Evidence
 
 A throwaway version was tested on 22 December 2026 with a temporary Jellyfin 12.4 server and sample films whose
-subtitles showed their own track number.
+subtitles showed their own track number. In the first four rows, every track in the menu was picked and checked.
 
-| Check | Web player 12.4 | Phone app 2.7.3 | TV app 0.20.2 |
-|---|---|---|---|
-| Menu shows only allowed tracks | Pass | Pass | Pass |
-| Every track chosen is the one shown | Pass | Pass | Pass |
-| "Off" works | Pass | Pass | Pass |
-| Direct play and transcoding | Pass | Pass | Pass |
-| Seven preference setups | Not run | Pass | Pass |
-| Image subtitles | Not run | Pass | Pass, by transcoding |
+| Check | Web 12.4 | webOS adapter | Phone app 2.7.3 | TV app 0.20.2 |
+|---|---|---|---|---|
+| Embedded tracks only | Pass | Pass | Pass | Pass |
+| Embedded and external files | Pass | Pass | Pass | Pass, see below |
+| MP4 subtitles (`mov_text`) | Pass | Not run | Pass | Pass |
+| Styled subtitles (ASS) | Pass | Not run | Pass | Pass |
+| Image subtitles (PGS) | Pass | Not run | Pass, start only | Pass, unfiltered |
+| Transcoding | Pass | Not run | Pass | Pass |
+| Seven preference setups | Pass | Not run | Pass | Pass |
 
-- The web player was tested only with relabelling and separate delivery together. Relabelling alone is expected to be
-  enough, because it looks tracks up by position, but **this must be confirmed before building on it**.
-- The phone app passed with relabelling alone, except that its preference setups ran with separate delivery on.
-- Transcoding was checked on one film each for the web player (embedded tracks) and the phone app (with external files).
-- With relabelling alone, the TV app showed Spanish when Brazilian Portuguese was chosen, and Arabic when English was.
-- On the server, 50 combinations of film, mode and preferred language never started on a hidden track.
-- Both Android apps ran on an Android TV emulator. Neither has been tried on a real TV or phone.
+- **Starting a film on the TV:** with an 11 GB film and a slowed extraction, the film did not start for as long as
+  extraction ran (53 seconds in one run). With the rules above it started at once, both before and after preparing.
+- **No added transcoding on the TV:** styled, MP4 and image samples played the same way with the filter on and off. The
+  app has the server draw styled subtitles into the video by default, with or without the plugin.
+- **Relabelling alone on the TV fails:** it showed Spanish when Brazilian Portuguese was chosen, and Arabic for English.
+- **Server rules:** app recognition, exceptions, the empty list, the unknown-language checkbox and regional codes all
+  behaved as described here. 50 combinations of film, mode and preferred language never started on a hidden track.
+
+Limits of these tests:
+
+- Both Android apps ran on an Android TV emulator, not on a real TV or phone.
+- webOS was tested by running its official adapter in Chrome, not on an LG TV.
+- On the TV, the last two of ten menu entries on the film with external files were off screen and not picked with the
+  final rules. The TV transcoding and preference checks were run with an earlier version, before the rules for unprepared
+  titles and image subtitles.
+- The scheduled triggers, the saved record of prepared titles and moving on to the next episode were not tested.
 
 ## Acceptance checks
 
@@ -171,12 +212,22 @@ transcoding:
 3. The starting subtitle is an allowed one, and it appears.
 4. Switching tracks and turning subtitles off work during playback.
 
-Also check image subtitles, a remembered track that is now hidden, and each subtitle mode.
+5. The film starts as quickly as it does without the plugin, including a large one that has not been prepared.
+6. Nothing is transcoded that would play directly without the plugin.
 
-Automated tests cover the matching rules, exceptions, the empty list, relabelling and the choice of app treatment.
+Also check image, styled and MP4 subtitles, a remembered track that is now hidden, each subtitle mode, a server restart,
+a replaced file, and playing on to the next episode.
 
-Before the first release, repeat the checks on a real Android TV and a real Android phone, and measure how long the
-first subtitle takes to appear on the TV with a large film.
+Automated tests cover the matching rules, exceptions, the empty list, relabelling, the choice of app treatment, the TV
+app rules and the record of prepared titles.
+
+Before the first release, repeat the checks on a real Android TV and a real Android phone.
+
+## First release
+
+**(proposed)** The first release is the whole feature: filtering, exceptions, the settings page, the preparation task, a
+README that lists the tested apps and the limitations, and a plugin repository address, so that it installs and updates
+from Jellyfin's dashboard.
 
 ## Left to the builder
 
