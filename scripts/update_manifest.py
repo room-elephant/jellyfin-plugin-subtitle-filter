@@ -22,7 +22,7 @@ def main(manifest_path, build_path, package_path, source_url):
         "targetAbi": build["targetAbi"],
         "sourceUrl": source_url,
         # Jellyfin checks downloads against an MD5 checksum.
-        "checksum": hashlib.md5(Path(package_path).read_bytes()).hexdigest(),
+        "checksum": hashlib.md5(Path(package_path).read_bytes(), usedforsecurity=False).hexdigest(),
         "timestamp": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     plugin = {key: build[key].strip() for key in ("guid", "name", "overview", "description", "owner", "category")}
