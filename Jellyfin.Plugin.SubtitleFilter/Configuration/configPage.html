@@ -11,7 +11,7 @@
                 <h2 class="sectionTitle">Subtitle Filter</h2>
                 <form id="SubtitleFilterForm">
                     <h3 id="SubtitleFilterLanguagesTitle">Subtitle languages to show</h3>
-                    <div id="SubtitleFilterChosen" role="list" aria-labelledby="SubtitleFilterLanguagesTitle" style="display: flex; flex-wrap: wrap; gap: .5em; margin-bottom: 1em;"></div>
+                    <ul id="SubtitleFilterChosen" aria-labelledby="SubtitleFilterLanguagesTitle" style="display: flex; flex-wrap: wrap; gap: .5em; list-style: none; margin: 0 0 1em; padding: 0;"></ul>
                     <div class="selectContainer">
                         <select is="emby-select" id="SubtitleFilterAdd" label="Add a language" aria-label="Add a language"></select>
                         <div class="fieldDescription">
@@ -25,7 +25,7 @@
                             <span>Also show tracks with no known language</span>
                         </label>
                     </div>
-                    <p id="SubtitleFilterStatus" class="fieldDescription" role="status"></p>
+                    <output id="SubtitleFilterStatus" class="fieldDescription" style="display: block; margin: 1em 0;"></output>
                     <button is="emby-button" type="button" id="SubtitleFilterRetry" class="raised hide">
                         <span>Try the failed titles again</span>
                     </button>
@@ -53,9 +53,8 @@
                 }
 
                 function render() {
-                    chosenList.replaceChildren.apply(chosenList, chosen.map(function (code) {
-                        var item = document.createElement('div');
-                        item.setAttribute('role', 'listitem');
+                    chosenList.replaceChildren(...chosen.map(function (code) {
+                        var item = document.createElement('li');
                         var remove = document.createElement('button');
                         remove.type = 'button';
                         remove.className = 'raised emby-button';
@@ -71,20 +70,34 @@
                         return item;
                     }));
 
-                    var options = languages.filter(function (l) { return chosen.indexOf(l.code) === -1; });
-                    addSelect.replaceChildren.apply(addSelect, [new Option('', '')].concat(options.map(function (l) {
+                    var options = languages.filter(function (l) { return !chosen.includes(l.code); });
+                    addSelect.replaceChildren(new Option('', ''), ...options.map(function (l) {
                         return new Option(label(l.code), l.code);
-                    })));
+                    }));
+                }
+
+                function statusText(waiting, failed) {
+                    var parts = [];
+                    if (waiting === 1) {
+                        parts.push('Getting 1 title ready for Android TV and the desktop app. This runs by itself in the background. Until it is ready, those apps show all its subtitles.');
+                    } else if (waiting > 1) {
+                        parts.push('Getting ' + waiting + ' titles ready for Android TV and the desktop app. This runs by itself in the background. Until a title is ready, those apps show all its subtitles.');
+                    }
+
+                    if (failed === 1) {
+                        parts.push('1 title could not be prepared, so Android TV and the desktop app keep showing all its subtitles. See the server log.');
+                    } else if (failed > 1) {
+                        parts.push(failed + ' titles could not be prepared, so Android TV and the desktop app keep showing all their subtitles. See the server log.');
+                    }
+
+                    return parts.join(' ') || 'Every title that needs preparing is ready.';
                 }
 
                 function showStatus() {
                     status.textContent = '';
                     return ApiClient.getJSON(ApiClient.getUrl('SubtitleFilter/Status')).then(function (result) {
-                        var failed = result.failed === 0 ? '' : ' ' + result.failed + (result.failed === 1 ? ' title' : ' titles') + ' could not be prepared, so Android TV and the desktop app keep the full list. See the server log.';
                         retry.classList.toggle('hide', result.failed === 0);
-                        status.textContent = (result.waiting === 0
-                            ? result.failed === 0 ? 'Every title that needs preparing is ready.' : 'No title is waiting to be prepared.'
-                            : result.waiting + (result.waiting === 1 ? ' title is' : ' titles are') + ' waiting to be prepared. Until then, Android TV and the desktop app show the full list for ' + (result.waiting === 1 ? 'it.' : 'them.')) + failed;
+                        status.textContent = statusText(result.waiting, result.failed);
                     });
                 }
 
