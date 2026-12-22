@@ -16,6 +16,9 @@ internal static class TestLanguages
         new("Spanish; Castilian", "Spanish; Castilian", "es", ["spa"]),
         new("es-419", "Spanish; Latin", "es-419", ["spa"]),
         new("Filipino; Pilipino", "Filipino; Pilipino", string.Empty, ["fil"]),
+        new("Chinese", "Chinese", "zh", ["zho", "chi"]),
+        new("zh-cn", "Chinese (Simplified)", "zh-cn", ["zho", "chi"]),
+        new("zh-hans", "Chinese (Simplified)", "zh-hans", ["zho", "chi"]),
         new("Multiple languages", "Multiple languages", string.Empty, ["mul"]),
         new("Undetermined", "Undetermined", string.Empty, ["und"]),
         new("No linguistic content; Not applicable", "No linguistic content; Not applicable", string.Empty, ["zxx"]),
@@ -25,6 +28,7 @@ internal static class TestLanguages
     {
         var localization = Substitute.For<ILocalizationManager>();
         localization.FindLanguageInfo(Arg.Any<string>()).Returns(call => Find(call.Arg<string>()));
+        localization.GetCultures().Returns(_cultures);
         return localization;
     }
 

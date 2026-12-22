@@ -60,6 +60,26 @@ public class LanguageRule
     public bool HidesNothing => _regionalTags.Count == 0 && _generalCodes.Count == 0;
 
     /// <summary>
+    /// Gets the code that a chosen language is saved under.
+    /// </summary>
+    /// <param name="culture">The language.</param>
+    /// <returns>Its two-letter code, with the region if it has one. Its three-letter code if it has no two-letter one.</returns>
+    public static string CodeOf(CultureDto culture)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+        return culture.TwoLetterISOLanguageName.Length > 0
+            ? culture.TwoLetterISOLanguageName
+            : culture.ThreeLetterISOLanguageNames[0];
+    }
+
+    /// <summary>
+    /// Tells whether an entry in Jellyfin's list names a language, unlike "Undetermined" or "Multiple languages".
+    /// </summary>
+    /// <param name="culture">The entry.</param>
+    /// <returns><c>true</c> if it does.</returns>
+    public static bool IsLanguage(CultureDto culture) => !_notALanguage.Contains(CodeOf(culture));
+
+    /// <summary>
     /// Tells whether a subtitle track is shown.
     /// </summary>
     /// <param name="subtitle">The subtitle track.</param>
