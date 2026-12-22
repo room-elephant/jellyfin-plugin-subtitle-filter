@@ -1,0 +1,16 @@
+---
+name: "Subtitle Filter"
+guid: "47269915-41ee-4786-8ae1-c172417302bf"
+version: "0.1.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Show each user only the subtitle languages they are allowed."
+description: >
+  Trims the list of subtitle tracks the server sends to clients, leaving only
+  the languages allowed for each user. Media files are never modified.
+category: "General"
+owner: "room-elephant"
+artifacts:
+- "Jellyfin.Plugin.SubtitleFilter.dll"
+changelog: >
+  Initial version.

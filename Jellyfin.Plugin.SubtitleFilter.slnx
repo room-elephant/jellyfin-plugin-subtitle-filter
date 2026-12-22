@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Jellyfin.Plugin.SubtitleFilter/Jellyfin.Plugin.SubtitleFilter.csproj" />
+  <Project Path="tests/Jellyfin.Plugin.SubtitleFilter.Tests/Jellyfin.Plugin.SubtitleFilter.Tests.csproj" />
+</Solution>
