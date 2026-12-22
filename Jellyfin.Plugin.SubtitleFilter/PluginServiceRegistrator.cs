@@ -5,6 +5,7 @@ using Jellyfin.Plugin.SubtitleFilter.Configuration;
 using Jellyfin.Plugin.SubtitleFilter.Filtering;
 using Jellyfin.Plugin.SubtitleFilter.Preparation;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.IO;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.AspNetCore.Mvc;
@@ -32,7 +33,13 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.Remove(original);
         serviceCollection.Add(KeyedCopy(original));
         serviceCollection.AddSingleton<Func<PluginConfiguration>>(() => Plugin.Instance!.Configuration);
-        serviceCollection.AddSingleton<IPreparedTitles, NothingPrepared>();
+        serviceCollection.AddSingleton(provider => new PreparedTitles(
+            provider.GetRequiredService<IPathManager>(),
+            () => Plugin.Instance!.PreparedTitlesPath,
+            provider.GetRequiredService<ILogger<PreparedTitles>>()));
+        serviceCollection.AddSingleton<IPreparedTitles>(provider => provider.GetRequiredService<PreparedTitles>());
+        serviceCollection.AddSingleton<TitlesToPrepare>();
+        serviceCollection.AddHostedService<PrepareAfterSettingsChange>();
         serviceCollection.AddSingleton<MediaSourceFilter>();
         serviceCollection.AddSingleton(Wrap);
         serviceCollection.Configure<MvcOptions>(options => options.Filters.Add<DeviceProfileCapture>());

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Jellyfin.Plugin.SubtitleFilter.Configuration;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
@@ -26,6 +27,12 @@ public class Plugin : BasePlugin<PluginConfiguration>
     /// Gets the running plugin, or <c>null</c> before Jellyfin has created it.
     /// </summary>
     public static Plugin? Instance { get; private set; }
+
+    /// <summary>
+    /// Gets the path of the record of prepared titles. It sits beside the settings, which survive an update of the plugin.
+    /// </summary>
+    public string PreparedTitlesPath =>
+        Path.Combine(ApplicationPaths.PluginConfigurationsPath, "Jellyfin.Plugin.SubtitleFilter.prepared.json");
 
     /// <inheritdoc />
     public override string Name => "Subtitle Filter";

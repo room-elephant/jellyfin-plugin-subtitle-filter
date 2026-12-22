@@ -1,5 +1,6 @@
 using Jellyfin.Plugin.SubtitleFilter.Filtering;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.IO;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Globalization;
 using Microsoft.AspNetCore.Mvc;
@@ -64,6 +65,7 @@ public class PluginServiceRegistratorTests
         new PluginServiceRegistrator().RegisterServices(_services, Substitute.For<IServerApplicationHost>());
         _services.AddLogging();
         _services.AddHttpContextAccessor();
+        _services.AddSingleton(Substitute.For<IPathManager>());
         if (withLanguages)
         {
             _services.AddSingleton(Substitute.For<ILocalizationManager>());
