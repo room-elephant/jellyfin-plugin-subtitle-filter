@@ -16,7 +16,7 @@ The plugin cuts the menu down to the languages people read. It is about clutter,
 
 - One list of subtitle languages that applies to everyone.
 - Works in the Jellyfin web player and in the Android apps. **This is the most important requirement.** If it cannot
-  work in both, the plugin should not be built.
+  work in both, the plugin should not be built. The first release also covers LG and Samsung TVs and the desktop app.
 - Generic: it uses the languages and codes Jellyfin already knows, with no rules for one particular language.
 
 ## Non-goals
@@ -99,12 +99,12 @@ starting subtitle and built the transcoding address, so the plugin would have to
    its external flag. The web and phone apps look tracks up by position, so the list must keep its length and order.
 3. **Choose the starting subtitle again** with Jellyfin's `SetDefaultAudioAndSubtitleStreamIndices` on the relabelled
    list.
-4. **For the TV app, send subtitles separately when needed.** See below.
+4. **For apps that count tracks, send subtitles separately when needed.** See below.
 
-### The TV app
+### Apps that count tracks
 
-It finds an embedded track by counting only the subtitle tracks, so hiding one shifts every track after it. For each
-playback request, the plugin takes the first case that applies:
+The Android TV app and the desktop app find an embedded track by counting only the subtitle tracks, so hiding one shifts
+every track after it. For each playback request from them, the plugin takes the first case that applies:
 
 | Situation | What the plugin does |
 |---|---|
@@ -113,7 +113,7 @@ playback request, the plugin takes the first case that applies:
 | The title is not prepared yet | Leave the list unfiltered. The film starts at once, as it does today |
 | The title is prepared | Relabel, and remove the `Embed` subtitle methods from the device profile |
 
-With the `Embed` methods gone, Jellyfin delivers text tracks as separate files, which the app matches by index. If a
+With the `Embed` methods gone, Jellyfin delivers text tracks as separate files, which these apps match by index. If a
 title has several versions, all the versions in the response must qualify.
 
 ### Preparing titles
@@ -144,14 +144,16 @@ request.
 | App | Treatment |
 |---|---|
 | Jellyfin Web | Relabel |
-| Jellyfin for WebOS | Relabel |
+| Jellyfin for WebOS (LG TVs) | Relabel |
+| Jellyfin for Tizen (Samsung TVs) | Relabel |
 | Jellyfin for Android, also seen as "Jellyfin Android" | Relabel |
-| Jellyfin for Android TV, also seen as "Jellyfin Android TV" and "Android TV" | The TV app rules above |
-| Official apps not tested yet: iOS, Swiftfin, desktop, Tizen, Roku, Xbox, Kodi and others | Full list until tested |
+| Jellyfin for Android TV, also seen as "Jellyfin Android TV" and "Android TV" | The rules for apps that count tracks |
+| Jellyfin Desktop, seen as "Jellyfin Media Player" up to version 1.12 | The rules for apps that count tracks |
+| Official apps not in the first release: iOS, Swiftfin, Roku, Xbox, Kodi and others | Full list until tested |
 | Third-party apps, or a request with no app name | Full list, always |
 
-From reading their code, the desktop app and Swiftfin (iPhone and Apple TV, listed as an official beta) also count
-tracks, so relabelling alone would show the wrong language in them.
+Testing the iPhone and Apple TV apps needs Xcode, so they are left out for now. From reading its code, Swiftfin (iPhone
+and Apple TV, listed as an official beta) also counts tracks, so relabelling alone would show the wrong language in it.
 
 ### When something goes wrong
 
@@ -160,8 +162,9 @@ tracks, so relabelling alone would show the wrong language in them.
 
 ## Known limitations
 
-- **TV app, new titles:** the full list is shown until the title has been prepared.
-- **TV app, image subtitles:** a title keeps its full list if a visible image track comes after a hidden one.
+- **Android TV and desktop, new titles:** the full list is shown until the title has been prepared.
+- **Android TV and desktop, image subtitles:** a title keeps its full list if a visible image track comes after a
+  hidden one.
 - **Subtitle manager in the web app:** it reads the same list, so hidden tracks do not appear there. An administrator
   who wants to delete a hidden external subtitle has to add its language to the list first.
 - **Open pages:** an app may keep using a list it already loaded until the page is refreshed.
@@ -171,22 +174,24 @@ tracks, so relabelling alone would show the wrong language in them.
 ## Evidence
 
 A throwaway version was tested on 22 December 2026 with a temporary Jellyfin 12.4 server and sample films whose
-subtitles showed their own track number. In the first four rows, every track in the menu was picked and checked.
+subtitles showed their own track number. Except where noted, every track in the menu was picked and checked in the first
+five rows.
 
-| Check | Web 12.4 | webOS adapter | Phone app 2.7.3 | TV app 0.20.2 |
-|---|---|---|---|---|
-| Embedded tracks only | Pass | Pass | Pass | Pass |
-| Embedded and external files | Pass | Pass | Pass | Pass, see below |
-| MP4 subtitles (`mov_text`) | Pass | Not run | Pass | Pass |
-| Styled subtitles (ASS) | Pass | Not run | Pass | Pass |
-| Image subtitles (PGS) | Pass | Not run | Pass, start only | Pass, unfiltered |
-| Transcoding | Pass | Not run | Pass | Pass |
-| Seven preference setups | Pass | Not run | Pass | Pass |
+| Check | Web 12.4 | webOS adapter | Tizen adapter | Phone app 2.7.3 | TV app 0.20.2 | Desktop 1.12.0 and 2.1.0-pre2 |
+|---|---|---|---|---|---|---|
+| Embedded tracks only | Pass | Pass | Pass | Pass | Pass | Pass |
+| Embedded and external files | Pass | Pass | Pass | Pass | Pass, see below | Pass |
+| MP4 subtitles (`mov_text`) | Pass | Not run | Pass | Pass | Pass | Pass |
+| Styled subtitles (ASS) | Pass | Not run | Pass | Pass | Pass | Pass |
+| Image subtitles (PGS) | Pass | Not run | Pass | Pass, start only | Pass, unfiltered | Pass, unfiltered |
+| Transcoding | Pass | Not run | Pass | Pass | Pass | Pass |
+| Seven preference setups | Pass | Not run | Pass | Pass | Pass | Pass |
 
 - **Starting a film on the TV:** with an 11 GB film and a slowed extraction, the film did not start for as long as
   extraction ran (53 seconds in one run). With the rules above it started at once, both before and after preparing.
 - **No added transcoding on the TV:** styled, MP4 and image samples played the same way with the filter on and off. The
   app has the server draw styled subtitles into the video by default, with or without the plugin.
+- **No added transcoding on desktop:** all five films played directly with the filter on.
 - **Relabelling alone on the TV fails:** it showed Spanish when Brazilian Portuguese was chosen, and Arabic for English.
 - **Server rules:** app recognition, the empty list, the unknown-language checkbox and regional codes all
   behaved as described here. 50 combinations of film, mode and preferred language never started on a hidden track.
@@ -194,7 +199,9 @@ subtitles showed their own track number. In the first four rows, every track in 
 Limits of these tests:
 
 - Both Android apps ran on an Android TV emulator, not on a real TV or phone.
-- webOS was tested by running its official adapter in Chrome, not on an LG TV.
+- webOS and Tizen were tested by running their official adapters in Chrome, not on an LG or Samsung TV.
+- Desktop was tested on macOS only. Its picks were checked from the player's own log of the selected track, not from the
+  picture. Starting a large unprepared film was tested only on the TV app.
 - On the TV, the last two of ten menu entries on the film with external files were off screen and not picked with the
   final rules. The TV transcoding and preference checks were run with an earlier version, before the rules for unprepared
   titles and image subtitles.
@@ -216,8 +223,8 @@ transcoding:
 Also check image, styled and MP4 subtitles, a remembered track that is now hidden, each subtitle mode, a server restart,
 a replaced file, and playing on to the next episode.
 
-Automated tests cover the matching rules, the empty list, relabelling, the choice of app treatment, the TV
-app rules and the record of prepared titles.
+Automated tests cover the matching rules, the empty list, relabelling, the choice of app treatment, the rules for apps
+that count tracks and the record of prepared titles.
 
 Before the first release, repeat the checks on a real Android TV and a real Android phone.
 
