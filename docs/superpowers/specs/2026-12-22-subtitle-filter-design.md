@@ -24,6 +24,7 @@ The plugin cuts the menu down to the languages people read. It is about clutter,
 - Changing media files, or extracting and deleting subtitles.
 - Access control. A hidden track can still be fetched by someone who knows its address, and a downloaded file still
   contains every track.
+- Supporting third-party apps, such as Infuse. Only official Jellyfin apps are supported.
 - Filtering audio tracks or live TV.
 - Reading the language from a track's title.
 - Different languages for different people. There is one list, set by an administrator.
@@ -135,7 +136,10 @@ designed for. The settings page says how many titles are still waiting.
 
 ### Which apps are filtered
 
-**(proposed)** The plugin filters only for apps it has been tested with, recognised by the client name in the request.
+Only official Jellyfin apps are supported, as listed on jellyfin.org. **(proposed)** Each one is filtered only after it
+has passed the acceptance checks. The filter itself is the same for every app, but apps find the chosen track in
+different ways, and an untested one could play the wrong language. The plugin recognises an app by the client name in the
+request.
 
 | App | Treatment |
 |---|---|
@@ -143,10 +147,11 @@ designed for. The settings page says how many titles are still waiting.
 | Jellyfin for WebOS | Relabel |
 | Jellyfin for Android, also seen as "Jellyfin Android" | Relabel |
 | Jellyfin for Android TV, also seen as "Jellyfin Android TV" and "Android TV" | The TV app rules above |
-| Any other app, or a request with no app name | Not filtered |
+| Official apps not tested yet: iOS, Swiftfin, desktop, Tizen, Roku, Xbox, Kodi and others | Full list until tested |
+| Third-party apps, or a request with no app name | Full list, always |
 
-Another app is added once it passes the acceptance checks. From reading their code, the desktop app and Swiftfin (iPhone
-and Apple TV) also count tracks, so relabelling alone would show the wrong language in them.
+From reading their code, the desktop app and Swiftfin (iPhone and Apple TV, listed as an official beta) also count
+tracks, so relabelling alone would show the wrong language in them.
 
 ### When something goes wrong
 
