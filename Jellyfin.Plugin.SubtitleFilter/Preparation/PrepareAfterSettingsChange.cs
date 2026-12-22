@@ -25,14 +25,23 @@ public class PrepareAfterSettingsChange : IHostedService
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        Plugin.Instance!.ConfigurationChanged += OnSettingsChanged;
+        // Jellyfin starts without a plugin it could not create, and an error here would stop it from starting.
+        if (Plugin.Instance is Plugin plugin)
+        {
+            plugin.ConfigurationChanged += OnSettingsChanged;
+        }
+
         return Task.CompletedTask;
     }
 
     /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken)
     {
-        Plugin.Instance!.ConfigurationChanged -= OnSettingsChanged;
+        if (Plugin.Instance is Plugin plugin)
+        {
+            plugin.ConfigurationChanged -= OnSettingsChanged;
+        }
+
         return Task.CompletedTask;
     }
 

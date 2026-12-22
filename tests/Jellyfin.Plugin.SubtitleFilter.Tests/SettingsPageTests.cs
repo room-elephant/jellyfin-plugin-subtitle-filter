@@ -8,9 +8,12 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.IO;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Plugins;
+using MediaBrowser.Model.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
@@ -22,23 +25,29 @@ public sealed class SettingsPageTests : IDisposable
 {
     private readonly string _film = Path.GetTempFileName();
     private readonly SubtitleFilterController _controller;
+    private readonly PreparedTitles _prepared;
+    private readonly MediaSourceInfo _waiting = Source("a", Text("eng"), Text("por"));
+    private readonly ITaskManager _tasks = Substitute.For<ITaskManager>();
 
     public SettingsPageTests()
     {
-        var waiting = Source("a", Text("eng"), Text("por"));
-        waiting.Path = _film;
+        _waiting.Path = _film;
         var item = new Movie();
         var library = Substitute.For<ILibraryManager>();
         library.GetItemList(Arg.Any<InternalItemsQuery>()).Returns([item]);
         var mediaSources = Substitute.For<IMediaSourceManager>();
-        mediaSources.GetStaticMediaSources(item, false).Returns([waiting]);
-        var prepared = new PreparedTitles(Substitute.For<IPathManager>(), () => _film + ".json", NullLogger<PreparedTitles>.Instance);
+        mediaSources.GetStaticMediaSources(item, false).Returns([_waiting]);
+        _prepared = new PreparedTitles(Substitute.For<IPathManager>(), () => _film + ".json", NullLogger<PreparedTitles>.Instance);
         var languages = TestLanguages.Create();
-        var titles = new TitlesToPrepare(library, mediaSources, languages, prepared, () => new PluginConfiguration { Languages = ["pt"] });
-        _controller = new SubtitleFilterController(titles, languages);
+        var titles = new TitlesToPrepare(library, mediaSources, languages, _prepared, () => new PluginConfiguration { Languages = ["pt"] });
+        _controller = new SubtitleFilterController(titles, _prepared, _tasks, languages);
     }
 
-    public void Dispose() => File.Delete(_film);
+    public void Dispose()
+    {
+        File.Delete(_film);
+        File.Delete(_film + ".json");
+    }
 
     [Fact]
     public void Page_IsEmbedded()
@@ -52,7 +61,23 @@ public sealed class SettingsPageTests : IDisposable
     }
 
     [Fact]
-    public void Status_CountsTheTitlesWaiting() => Assert.Equal(1, _controller.GetStatus().Waiting);
+    public void Status_CountsTheTitlesWaiting() => Assert.Equal(new PreparationStatus(1, 0), _controller.GetStatus());
+
+    [Fact]
+    public void Status_CountsTheTitlesThatFailed()
+    {
+        _prepared.MarkFailed(_waiting, FileState.Of(_film)!.Value);
+        Assert.Equal(new PreparationStatus(0, 1), _controller.GetStatus());
+    }
+
+    [Fact]
+    public void Retry_QueuesFailedTitlesAgain()
+    {
+        _prepared.MarkFailed(_waiting, FileState.Of(_film)!.Value);
+        Assert.IsType<NoContentResult>(_controller.Retry());
+        Assert.Equal(new PreparationStatus(1, 0), _controller.GetStatus());
+        _tasks.Received(1).CancelIfRunningAndQueue<PrepareSubtitlesTask>();
+    }
 
     [Fact]
     public void OnlyAdministrators_CanUseIt()

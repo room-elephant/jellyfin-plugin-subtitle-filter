@@ -87,6 +87,41 @@ public sealed class PreparationTests : IDisposable
     }
 
     [Fact]
+    public void LinkedFilm_NeedsPreparingAgainWhenItsTargetChanges()
+    {
+        var film = LinkedFilm();
+        Extract(film);
+        _prepared.MarkPrepared(film, FileState.Of(film.Path)!.Value);
+        Assert.True(_prepared.IsPrepared(film));
+
+        File.AppendAllText(Target(film), "more");
+        Assert.False(_prepared.IsPrepared(film));
+    }
+
+    [Fact]
+    public void LinkThatLeadsNowhere_HasNoState()
+    {
+        var loop = Path.Combine(_folder, "loop.mkv");
+        File.CreateSymbolicLink(loop, loop);
+        Assert.Null(FileState.Of(loop));
+    }
+
+    [Fact]
+    public async Task LinkedFilm_IsNotBlamedWhileItsTargetIsMissing()
+    {
+        var film = LinkedFilm();
+        AddItem(film);
+        _extractions[film.Id] = () => { };
+        File.Move(Target(film), Target(film) + ".away");
+
+        await RunTask();
+        Assert.Empty(Titles().Find());
+
+        File.Move(Target(film) + ".away", Target(film));
+        Assert.Equal([film], Titles().Find());
+    }
+
+    [Fact]
     public void MissingExtractedFile_NeedsPreparingAgain()
     {
         var film = PreparedFilm();
@@ -113,6 +148,20 @@ public sealed class PreparationTests : IDisposable
 
         File.AppendAllText(film.Path, "more");
         Assert.False(_prepared.HasFailed(film));
+    }
+
+    [Fact]
+    public void ForgetFailures_KeepsPreparedTitles()
+    {
+        var prepared = PreparedFilm();
+        var failed = Film("failed");
+        _prepared.MarkFailed(failed, FileState.Of(failed.Path)!.Value);
+
+        _prepared.ForgetFailures();
+
+        Assert.False(_prepared.HasFailed(failed));
+        Assert.False(OpenRecord().HasFailed(failed));
+        Assert.True(OpenRecord().IsPrepared(prepared));
     }
 
     [Theory]
@@ -281,6 +330,15 @@ public sealed class PreparationTests : IDisposable
         tasks.Received(1).CancelIfRunningAndQueue<PrepareSubtitlesTask>();
     }
 
+    [Fact]
+    public async Task SettingsListener_StartsWithoutThePlugin()
+    {
+        typeof(Plugin).GetProperty(nameof(Plugin.Instance))!.SetValue(null, null);
+        var listener = new PrepareAfterSettingsChange(Substitute.For<ITaskManager>());
+        await listener.StartAsync(CancellationToken.None);
+        await listener.StopAsync(CancellationToken.None);
+    }
+
     private PreparedTitles OpenRecord() => new(_paths, () => RecordPath, NullLogger<PreparedTitles>.Instance);
 
     private TitlesToPrepare Titles() => new(_library, _mediaSources, TestLanguages.Create(), _prepared, () => _configuration);
@@ -297,6 +355,16 @@ public sealed class PreparationTests : IDisposable
         File.WriteAllText(source.Path, "film");
         return source;
     }
+
+    private MediaSourceInfo LinkedFilm()
+    {
+        var film = Film("linked");
+        File.Move(film.Path, Target(film));
+        File.CreateSymbolicLink(film.Path, Target(film));
+        return film;
+    }
+
+    private string Target(MediaSourceInfo film) => film.Path + ".target";
 
     private MediaSourceInfo PreparedFilm()
     {

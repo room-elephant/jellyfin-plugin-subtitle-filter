@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Data.Enums;
+using Jellyfin.Plugin.SubtitleFilter.Api;
 using Jellyfin.Plugin.SubtitleFilter.Configuration;
 using Jellyfin.Plugin.SubtitleFilter.Filtering;
 using MediaBrowser.Controller.Entities;
@@ -44,7 +45,19 @@ public class TitlesToPrepare
     /// Finds the versions still to prepare with the current settings.
     /// </summary>
     /// <returns>Each version once.</returns>
-    public IReadOnlyList<MediaSourceInfo> Find()
+    public IReadOnlyList<MediaSourceInfo> Find() => [.. FindSentSeparately().Where(NeedsPreparing)];
+
+    /// <summary>
+    /// Counts the versions still to prepare and those that failed, with the current settings.
+    /// </summary>
+    /// <returns>Both counts.</returns>
+    public PreparationStatus GetStatus()
+    {
+        IReadOnlyList<MediaSourceInfo> sources = FindSentSeparately();
+        return new PreparationStatus(sources.Count(NeedsPreparing), sources.Count(_preparedTitles.HasFailed));
+    }
+
+    private IReadOnlyList<MediaSourceInfo> FindSentSeparately()
     {
         LanguageRule rule = new(_localization, _configuration());
         if (rule.HidesNothing)
@@ -63,18 +76,18 @@ public class TitlesToPrepare
         [
             .. _library.GetItemList(videosWithSubtitles)
                 .OfType<IHasMediaSources>()
-                .SelectMany(item => VersionsToPrepare((BaseItem)item, rule))
+                .SelectMany(item => VersionsSentSeparately((BaseItem)item, rule))
                 .DistinctBy(source => source.Id)
         ];
     }
 
-    private IEnumerable<MediaSourceInfo> VersionsToPrepare(BaseItem item, LanguageRule rule)
+    private IEnumerable<MediaSourceInfo> VersionsSentSeparately(BaseItem item, LanguageRule rule)
     {
         IReadOnlyList<MediaSourceInfo> sources = FilterDecision.SourcesToSendSeparately(_mediaSources.GetStaticMediaSources(item, false), rule);
 
         // A title that keeps its full list anyway is not worth reading from start to finish.
         return sources.All(source => FilterDecision.CanSendSeparately(source, rule))
-            ? sources.Where(NeedsPreparing)
+            ? sources
             : [];
     }
 

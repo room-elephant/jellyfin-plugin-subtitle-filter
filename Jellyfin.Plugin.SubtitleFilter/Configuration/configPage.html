@@ -26,6 +26,9 @@
                         </label>
                     </div>
                     <p id="SubtitleFilterStatus" class="fieldDescription" role="status"></p>
+                    <button is="emby-button" type="button" id="SubtitleFilterRetry" class="raised hide">
+                        <span>Try the failed titles again</span>
+                    </button>
                     <button is="emby-button" type="submit" class="raised button-submit block">
                         <span>Save</span>
                     </button>
@@ -40,6 +43,7 @@
                 var addSelect = page.querySelector('#SubtitleFilterAdd');
                 var unknown = page.querySelector('#SubtitleFilterUnknown');
                 var status = page.querySelector('#SubtitleFilterStatus');
+                var retry = page.querySelector('#SubtitleFilterRetry');
                 var languages = [];
                 var chosen = [];
 
@@ -76,9 +80,11 @@
                 function showStatus() {
                     status.textContent = '';
                     return ApiClient.getJSON(ApiClient.getUrl('SubtitleFilter/Status')).then(function (result) {
-                        status.textContent = result.waiting === 0
-                            ? 'Every title that needs preparing is ready.'
-                            : result.waiting + (result.waiting === 1 ? ' title is' : ' titles are') + ' waiting to be prepared. Until then, Android TV and the desktop app show the full list for ' + (result.waiting === 1 ? 'it.' : 'them.');
+                        var failed = result.failed === 0 ? '' : ' ' + result.failed + (result.failed === 1 ? ' title' : ' titles') + ' could not be prepared, so Android TV and the desktop app keep the full list. See the server log.';
+                        retry.classList.toggle('hide', result.failed === 0);
+                        status.textContent = (result.waiting === 0
+                            ? result.failed === 0 ? 'Every title that needs preparing is ready.' : 'No title is waiting to be prepared.'
+                            : result.waiting + (result.waiting === 1 ? ' title is' : ' titles are') + ' waiting to be prepared. Until then, Android TV and the desktop app show the full list for ' + (result.waiting === 1 ? 'it.' : 'them.')) + failed;
                     });
                 }
 
@@ -92,6 +98,14 @@
                         chosen.push(addSelect.value);
                         render();
                     }
+                });
+
+                retry.addEventListener('click', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('SubtitleFilter/Retry') }).then(function () {
+                        Dashboard.hideLoadingMsg();
+                        return showStatus();
+                    }).catch(showError);
                 });
 
                 page.addEventListener('pageshow', function () {

@@ -11,13 +11,27 @@ namespace Jellyfin.Plugin.SubtitleFilter.Preparation;
 public readonly record struct FileState(long Size, DateTime ModifiedUtc)
 {
     /// <summary>
-    /// Reads the state of a file.
+    /// Reads the state of a file, or of the file that a link leads to, because Jellyfin looks at that one too.
     /// </summary>
     /// <param name="path">The file.</param>
-    /// <returns>Its state, or <c>null</c> if there is no such file.</returns>
+    /// <returns>Its state, or <c>null</c> if it cannot be found.</returns>
     public static FileState? Of(string? path)
     {
-        FileInfo? file = string.IsNullOrEmpty(path) ? null : new FileInfo(path);
-        return file is { Exists: true } ? new FileState(file.Length, file.LastWriteTimeUtc) : null;
+        if (string.IsNullOrEmpty(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            FileInfo file = new(path);
+            FileInfo target = (FileInfo?)file.ResolveLinkTarget(true) ?? file;
+            return target.Exists ? new FileState(target.Length, target.LastWriteTimeUtc) : null;
+        }
+        catch (IOException)
+        {
+            // The file is gone, or its links go round in a circle.
+            return null;
+        }
     }
 }

@@ -10,6 +10,7 @@ internal static class TestLanguages
     [
         new("English", "English", "en", ["eng"]),
         new("French", "French", "fr", ["fra", "fre"]),
+        new("fr-ca", "French (Canada)", "fr-ca", ["frc"]),
         new("Portuguese", "Portuguese", "pt", ["por"]),
         new("pt-pt", "Portuguese (Portugal)", "pt-pt", ["por"]),
         new("pt-br", "Portuguese (Brazil)", "pt-br", ["por"]),

@@ -84,6 +84,18 @@ public class PreparedTitles : IPreparedTitles
     /// <param name="before">The state of its file before the extraction.</param>
     public void MarkFailed(MediaSourceInfo source, FileState before) => Record(source, before, true);
 
+    /// <summary>
+    /// Forgets every failure, so that those titles are tried again.
+    /// </summary>
+    public void ForgetFailures()
+    {
+        lock (_lock)
+        {
+            _entries = Entries().Where(entry => !entry.Value.Failed).ToDictionary();
+            Save();
+        }
+    }
+
     private bool IsRecorded(MediaSourceInfo source, bool failed)
     {
         ArgumentNullException.ThrowIfNull(source);

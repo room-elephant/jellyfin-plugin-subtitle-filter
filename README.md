@@ -54,7 +54,7 @@ The settings page shows how many titles are waiting.
 
 - On Android TV and the desktop app, a title keeps its full list until it is prepared. It also keeps it for good if the
   tracks to show include image-based ones (PGS, VobSub) and a hidden track comes before one to show, or if a subtitle in
-  it cannot be extracted.
+  it cannot be extracted. If the cause was temporary, such as a full disk, the settings page can try those titles again.
 - The web app's subtitle manager uses the same list. To delete a hidden subtitle file, add its language first.
 - An app may keep showing a list it already loaded until you refresh the page.
 - Audio tracks and live TV are not filtered.

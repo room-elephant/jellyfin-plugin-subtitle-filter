@@ -50,6 +50,7 @@ public class LanguageRule
             else
             {
                 _generalCodes.UnionWith(culture.ThreeLetterISOLanguageNames);
+                _generalCodes.Add(CodeOf(culture));
             }
         }
     }
@@ -98,8 +99,10 @@ public class LanguageRule
             return _showUnknown;
         }
 
+        // A region can have its own three-letter code: Jellyfin lists fr-ca under frc, not fra.
         return _regionalTags.Contains(subtitle.Language)
-            || culture.ThreeLetterISOLanguageNames.Any(_generalCodes.Contains);
+            || culture.ThreeLetterISOLanguageNames.Any(_generalCodes.Contains)
+            || _generalCodes.Contains(culture.TwoLetterISOLanguageName.Split('-')[0]);
     }
 
     private CultureDto? Find(string? code) =>

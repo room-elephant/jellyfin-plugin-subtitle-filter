@@ -93,7 +93,7 @@ public class PrepareSubtitlesTask : IScheduledTask
         }
         else
         {
-            _logger.LogWarning("Not every subtitle in {Path} could be extracted, so apps that count tracks keep its full list until the file changes", source.Path);
+            _logger.LogWarning("Not every subtitle in {Path} could be extracted, so apps that count tracks keep its full list until the file changes or you try again from the plugin's settings", source.Path);
             _preparedTitles.MarkFailed(source, before);
         }
     }

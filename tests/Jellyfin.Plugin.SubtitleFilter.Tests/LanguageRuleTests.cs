@@ -15,6 +15,14 @@ public class LanguageRuleTests
     [InlineData("pt-BR")]
     public void GeneralLanguage_ShowsItsRegions(string track) => Assert.True(IsVisible(track, "pt"));
 
+    [Fact]
+    public void GeneralLanguage_ShowsARegionWithItsOwnThreeLetterCode()
+    {
+        Assert.True(IsVisible("fr-ca", "fr"));
+        Assert.False(IsVisible("fr-ca", "pt"));
+        Assert.False(IsVisible("fre", "fr-ca"));
+    }
+
     [Theory]
     [InlineData("eng")]
     [InlineData("spa")]

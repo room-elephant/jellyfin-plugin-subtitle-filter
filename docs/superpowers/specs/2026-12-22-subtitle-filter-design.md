@@ -132,6 +132,9 @@ nearly 5 minutes for 60 GB. So the plugin extracts them in advance:
 The first run is long: at most about an hour for the 709 GB of titles with embedded subtitles in the library this was
 designed for. The settings page says how many titles are still waiting.
 
+A title whose subtitles cannot be extracted is not tried again until its file changes, because each try reads the whole
+file. The settings page counts these titles and has a button to try them again, in case the cause was temporary.
+
 ### Which apps are filtered
 
 Only official Jellyfin apps are supported, as listed on jellyfin.org. Each one is filtered only after it
