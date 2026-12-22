@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Subtitle Filter</title>
+</head>
+<body>
+    <div id="SubtitleFilterPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button,emby-select,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <h2 class="sectionTitle">Subtitle Filter</h2>
+                <form id="SubtitleFilterForm">
+                    <h3 id="SubtitleFilterLanguagesTitle">Subtitle languages to show</h3>
+                    <ul id="SubtitleFilterChosen" aria-labelledby="SubtitleFilterLanguagesTitle" style="display: flex; flex-wrap: wrap; gap: .5em; list-style: none; margin: 0 0 1em; padding: 0;"></ul>
+                    <div class="selectContainer">
+                        <select is="emby-select" id="SubtitleFilterAdd" label="Add a language" aria-label="Add a language"></select>
+                        <div class="fieldDescription">
+                            An empty list shows every subtitle. Pick the general language, such as Portuguese (pt), rather than a
+                            region, such as Portuguese (Brazil) (pt-br): most files only name the general one. It covers its regions too.
+                        </div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="SubtitleFilterUnknown" type="checkbox" is="emby-checkbox" />
+                            <span>Also show tracks with no known language</span>
+                        </label>
+                    </div>
+                    <output id="SubtitleFilterStatus" class="fieldDescription" style="display: block; margin: 1em 0;"></output>
+                    <button is="emby-button" type="button" id="SubtitleFilterRetry" class="raised hide">
+                        <span>Try the failed titles again</span>
+                    </button>
+                    <button is="emby-button" type="submit" class="raised button-submit block">
+                        <span>Save</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = '47269915-41ee-4786-8ae1-c172417302bf';
+                var page = document.querySelector('#SubtitleFilterPage');
+                var chosenList = page.querySelector('#SubtitleFilterChosen');
+                var addSelect = page.querySelector('#SubtitleFilterAdd');
+                var unknown = page.querySelector('#SubtitleFilterUnknown');
+                var status = page.querySelector('#SubtitleFilterStatus');
+                var retry = page.querySelector('#SubtitleFilterRetry');
+                var languages = [];
+                var chosen = [];
+
+                function label(code) {
+                    var language = languages.find(function (l) { return l.code === code; });
+                    return language ? language.name + ' (' + code + ')' : code;
+                }
+
+                function render() {
+                    chosenList.replaceChildren(...chosen.map(function (code) {
+                        var item = document.createElement('li');
+                        var remove = document.createElement('button');
+                        remove.type = 'button';
+                        remove.className = 'raised emby-button';
+                        remove.textContent = label(code) + ' ×';
+                        remove.setAttribute('aria-label', 'Remove ' + label(code));
+                        remove.dataset.code = code;
+                        remove.addEventListener('click', function () {
+                            chosen = chosen.filter(function (c) { return c !== code; });
+                            render();
+                            addSelect.focus();
+                        });
+                        item.appendChild(remove);
+                        return item;
+                    }));
+
+                    var options = languages.filter(function (l) { return !chosen.includes(l.code); });
+                    addSelect.replaceChildren(new Option('', ''), ...options.map(function (l) {
+                        return new Option(label(l.code), l.code);
+                    }));
+                }
+
+                function statusText(waiting, failed) {
+                    var parts = [];
+                    if (waiting === 1) {
+                        parts.push('Getting 1 title ready for Android TV and the desktop app. This runs by itself in the background. Until it is ready, those apps show all its subtitles.');
+                    } else if (waiting > 1) {
+                        parts.push('Getting ' + waiting + ' titles ready for Android TV and the desktop app. This runs by itself in the background. Until a title is ready, those apps show all its subtitles.');
+                    }
+
+                    if (failed === 1) {
+                        parts.push('1 title could not be prepared, so Android TV and the desktop app keep showing all its subtitles. See the server log.');
+                    } else if (failed > 1) {
+                        parts.push(failed + ' titles could not be prepared, so Android TV and the desktop app keep showing all their subtitles. See the server log.');
+                    }
+
+                    return parts.join(' ') || 'Every title that needs preparing is ready.';
+                }
+
+                function showStatus() {
+                    status.textContent = '';
+                    return ApiClient.getJSON(ApiClient.getUrl('SubtitleFilter/Status')).then(function (result) {
+                        retry.classList.toggle('hide', result.failed === 0);
+                        status.textContent = statusText(result.waiting, result.failed);
+                    });
+                }
+
+                function showError() {
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert('The Subtitle Filter settings could not be loaded or saved. See the server log.');
+                }
+
+                addSelect.addEventListener('change', function () {
+                    if (addSelect.value) {
+                        chosen.push(addSelect.value);
+                        render();
+                    }
+                });
+
+                retry.addEventListener('click', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('SubtitleFilter/Retry') }).then(function () {
+                        Dashboard.hideLoadingMsg();
+                        return showStatus();
+                    }).catch(showError);
+                });
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    Promise.all([
+                        ApiClient.getJSON(ApiClient.getUrl('SubtitleFilter/Languages')),
+                        ApiClient.getPluginConfiguration(pluginId)
+                    ]).then(function (results) {
+                        languages = results[0];
+                        chosen = results[1].Languages;
+                        unknown.checked = results[1].ShowUnknownLanguage;
+                        render();
+                        Dashboard.hideLoadingMsg();
+                        return showStatus();
+                    }).catch(showError);
+                });
+
+                page.querySelector('#SubtitleFilterForm').addEventListener('submit', function (event) {
+                    event.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (configuration) {
+                        configuration.Languages = chosen;
+                        configuration.ShowUnknownLanguage = unknown.checked;
+                        return ApiClient.updatePluginConfiguration(pluginId, configuration);
+                    }).then(function (result) {
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                        return showStatus();
+                    }).catch(showError);
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

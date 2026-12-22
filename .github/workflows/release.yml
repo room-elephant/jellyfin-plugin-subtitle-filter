@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency: release
+
+env:
+  PACKAGE: subtitle-filter_${{ github.ref_name }}.zip
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check that the tag matches build.yaml
+        run: |
+          yq -o=json build.yaml > "$RUNNER_TEMP/build.json"
+          version=$(jq -r .version "$RUNNER_TEMP/build.json")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in build.yaml"
+            exit 1
+          fi
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build --configuration Release
+
+      - name: Test
+        run: dotnet test --configuration Release --no-build
+
+      - name: Package
+        run: zip -j "$RUNNER_TEMP/$PACKAGE" Jellyfin.Plugin.SubtitleFilter/bin/Release/net10.0/Jellyfin.Plugin.SubtitleFilter.dll
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/$PACKAGE" --verify-tag --generate-notes
+
+      # GitHub Pages serves this branch, and Jellyfin reads manifest.json from it.
+      - name: Add the release to the plugin repository
+        run: |
+          cp scripts/update_manifest.py "$RUNNER_TEMP"
+          if git fetch origin gh-pages; then
+            git switch -c gh-pages FETCH_HEAD
+          else
+            git switch --orphan gh-pages
+          fi
+          python3 "$RUNNER_TEMP/update_manifest.py" manifest.json "$RUNNER_TEMP/build.json" "$RUNNER_TEMP/$PACKAGE" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$PACKAGE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Release $GITHUB_REF_NAME"
+          git push origin gh-pages
