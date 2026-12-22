@@ -1,8 +1,6 @@
 # Subtitle Filter: design
 
-Status: proposed, 22 December 2026. Written against Jellyfin 12.4.
-
-Choices marked **(proposed)** were made while writing this and have not been agreed yet.
+Status: approved, 22 December 2026. Written against Jellyfin 12.4.
 
 ## Why
 
@@ -64,7 +62,7 @@ ticked. Nothing else is considered. If nothing qualifies, the menu offers only "
 
 - Codes for the same language are equal: `fre` and `fra` both match French.
 - "No known language" means no code, or a code Jellyfin itself treats as undefined: `und`, `unknown`, `undetermined`,
-  `mul`, `zxx`. **(proposed)** A code that is not in Jellyfin's list also counts.
+  `mul`, `zxx`. A code that is not in Jellyfin's list also counts.
 - Embedded tracks usually carry only the general code. Someone who picks only Portuguese (Brazil) will miss Brazilian
   tracks tagged `por`. The README must say so and suggest the general language.
 
@@ -124,7 +122,7 @@ nearly 5 minutes for 60 GB. So the plugin extracts them in advance:
 
 - A scheduled task uses Jellyfin's own extraction (`ISubtitleEncoder.ExtractAllExtractableSubtitles`) and cache. It
   handles only titles whose tracks would shift, and skips those already prepared.
-- **(proposed)** It runs after each library scan, when the plugin's settings change, and once a night. As with any
+- It runs after each library scan, when the plugin's settings change, and once a night. As with any
   Jellyfin task, an administrator can change the schedule, run it by hand or turn it off.
 - The plugin records the size and date of each file it prepared, and keeps the record across restarts. A title counts as
   prepared only while its file is unchanged and the extracted files exist.
@@ -136,7 +134,7 @@ designed for. The settings page says how many titles are still waiting.
 
 ### Which apps are filtered
 
-Only official Jellyfin apps are supported, as listed on jellyfin.org. **(proposed)** Each one is filtered only after it
+Only official Jellyfin apps are supported, as listed on jellyfin.org. Each one is filtered only after it
 has passed the acceptance checks. The filter itself is the same for every app, but apps find the chosen track in
 different ways, and an untested one could play the wrong language. The plugin recognises an app by the client name in the
 request.
@@ -157,8 +155,8 @@ and Apple TV, listed as an official beta) also counts tracks, so relabelling alo
 
 ### When something goes wrong
 
-- **(proposed)** If filtering a title fails, return Jellyfin's original list and log the error.
-- **(proposed)** If the service cannot be wrapped at startup, log it clearly and leave Jellyfin running unfiltered.
+- If filtering a title fails, return Jellyfin's original list and log the error.
+- If the service cannot be wrapped at startup, log it clearly and leave Jellyfin running unfiltered.
 
 ## Known limitations
 
@@ -173,39 +171,43 @@ and Apple TV, listed as an official beta) also counts tracks, so relabelling alo
 
 ## Evidence
 
-A throwaway version was tested on 22 December 2026 with a temporary Jellyfin 12.4 server and sample films whose
-subtitles showed their own track number. Except where noted, every track in the menu was picked and checked in the first
-five rows.
+The finished plugin was tested on 22 December 2026 with a temporary Jellyfin 12.4 server and sample films whose
+subtitles showed their own track number. Every track in the menu was picked and checked in the first six rows.
 
 | Check | Web 12.4 | webOS adapter | Tizen adapter | Phone app 2.7.3 | TV app 0.20.2 | Desktop 1.12.0 and 2.1.0-pre2 |
 |---|---|---|---|---|---|---|
 | Embedded tracks only | Pass | Pass | Pass | Pass | Pass | Pass |
-| Embedded and external files | Pass | Pass | Pass | Pass | Pass, see below | Pass |
-| MP4 subtitles (`mov_text`) | Pass | Not run | Pass | Pass | Pass | Pass |
-| Styled subtitles (ASS) | Pass | Not run | Pass | Pass | Pass | Pass |
-| Image subtitles (PGS) | Pass | Not run | Pass | Pass, start only | Pass, unfiltered | Pass, unfiltered |
-| Transcoding | Pass | Not run | Pass | Pass | Pass | Pass |
-| Seven preference setups | Pass | Not run | Pass | Pass | Pass | Pass |
+| Embedded and external files | Pass | Pass | Pass | Pass | Pass | Pass |
+| MP4 subtitles (`mov_text`) | Pass | Pass | Pass | Pass | Pass | Pass |
+| Styled subtitles (ASS) | Pass | Pass | Pass | Pass | Pass | Pass |
+| Image subtitles (PGS) | Pass | Pass | Pass | Pass | Pass, unfiltered | Pass, unfiltered |
+| Transcoding | Pass | Pass | Pass | Pass | Pass | Pass |
+| Seven preference setups | Pass | Pass | Pass | Pass | Pass | Pass |
+| Next episode | Pass | Not run | Not run | Not run | Pass, starting track only | Pass, 2.1.0-pre2 only |
 
-- **Starting a film on the TV:** with an 11 GB film and a slowed extraction, the film did not start for as long as
-  extraction ran (53 seconds in one run). With the rules above it started at once, both before and after preparing.
-- **No added transcoding on the TV:** styled, MP4 and image samples played the same way with the filter on and off. The
-  app has the server draw styled subtitles into the video by default, with or without the plugin.
-- **No added transcoding on desktop:** all five films played directly with the filter on.
+- **Preferences:** all apps started on the same track in each setup. One had remembered a track that is now hidden, and
+  started on the preferred language instead.
+- **Same list everywhere:** the title page and playback listed the same tracks and the same starting one, for ten
+  recognised client names and seven titles. iOS, Roku and Infuse names got the full list.
+- **Unprepared titles:** on the TV and desktop apps they kept the full list, started on the right track, and caused no
+  extraction. A replaced file went back to the full list until the next scan had prepared it.
+- **Restart:** the record of prepared titles was kept, and filtering went on.
+- **Triggers:** the task ran after a library scan and after a settings change, and was scheduled for 03:00.
+- **Starting a film on the TV:** an earlier version, with an 11 GB film and a slowed extraction, did not start the film
+  for as long as extraction ran (53 seconds in one run). That is why titles are prepared in advance.
+- **No added transcoding:** films played directly with the filter on. The exception is styled subtitles on the TV app,
+  which has the server draw them into the video by default, with or without the plugin.
 - **Relabelling alone on the TV fails:** it showed Spanish when Brazilian Portuguese was chosen, and Arabic for English.
-- **Server rules:** app recognition, the empty list, the unknown-language checkbox and regional codes all
-  behaved as described here. 50 combinations of film, mode and preferred language never started on a hidden track.
 
 Limits of these tests:
 
-- Both Android apps ran on an Android TV emulator, not on a real TV or phone.
+- Both Android apps ran on an Android TV emulator, not on a real TV or phone. The phone app was its debug build, which
+  sends the same client name. The TV app's debug build sends a different name, so it is not filtered.
 - webOS and Tizen were tested by running their official adapters in Chrome, not on an LG or Samsung TV.
 - Desktop was tested on macOS only. Its picks were checked from the player's own log of the selected track, not from the
-  picture. Starting a large unprepared film was tested only on the TV app.
-- On the TV, the last two of ten menu entries on the film with external files were off screen and not picked with the
-  final rules. The TV transcoding and preference checks were run with an earlier version, before the rules for unprepared
-  titles and image subtitles.
-- The scheduled triggers, the saved record of prepared titles and moving on to the next episode were not tested.
+  picture.
+- Transcoding picks on both Android apps used only the film without external files.
+- The nightly run was seen to be scheduled, but not waited for.
 
 ## Acceptance checks
 
@@ -230,7 +232,7 @@ Before the first release, repeat the checks on a real Android TV and a real Andr
 
 ## First release
 
-**(proposed)** The first release is the whole feature: filtering, the settings page, the preparation task, a
+The first release is the whole feature: filtering, the settings page, the preparation task, a
 README that lists the tested apps and the limitations, and a plugin repository address, so that it installs and updates
 from Jellyfin's dashboard.
 
