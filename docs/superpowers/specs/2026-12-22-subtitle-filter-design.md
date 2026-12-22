@@ -115,7 +115,7 @@ starting subtitle and built the transcoding address, so the plugin would have to
 
 | App | Treatment |
 |---|---|
-| Jellyfin Web | Relabel |
+| Jellyfin Web | Relabel (to be confirmed, see Evidence) |
 | Jellyfin for Android | Relabel |
 | Jellyfin for Android TV | Relabel, and send subtitles separately |
 | Any other app, or a request with no app name | Not filtered |
@@ -153,6 +153,10 @@ subtitles showed their own track number.
 | Seven preference setups | Not run | Pass | Pass |
 | Image subtitles | Not run | Pass | Pass, by transcoding |
 
+- The web player was tested only with relabelling and separate delivery together. Relabelling alone is expected to be
+  enough, because it looks tracks up by position, but **this must be confirmed before building on it**.
+- The phone app passed with relabelling alone, except that its preference setups ran with separate delivery on.
+- Transcoding was checked on one film each for the web player (embedded tracks) and the phone app (with external files).
 - With relabelling alone, the TV app showed Spanish when Brazilian Portuguese was chosen, and Arabic when English was.
 - On the server, 50 combinations of film, mode and preferred language never started on a hidden track.
 - Both Android apps ran on an Android TV emulator. Neither has been tried on a real TV or phone.
