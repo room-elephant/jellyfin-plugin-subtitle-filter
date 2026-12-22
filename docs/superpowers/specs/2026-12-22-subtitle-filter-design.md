@@ -14,8 +14,7 @@ The plugin cuts the menu down to the languages people read. It is about clutter,
 
 ## Goals
 
-- One global list of subtitle languages that applies to everyone.
-- An optional exception per person.
+- One list of subtitle languages that applies to everyone.
 - Works in the Jellyfin web player and in the Android apps. **This is the most important requirement.** If it cannot
   work in both, the plugin should not be built.
 - Generic: it uses the languages and codes Jellyfin already knows, with no rules for one particular language.
@@ -27,7 +26,7 @@ The plugin cuts the menu down to the languages people read. It is about clutter,
   contains every track.
 - Filtering audio tracks or live TV.
 - Reading the language from a track's title.
-- Letting people choose their own languages. Only an administrator can.
+- Different languages for different people. There is one list, set by an administrator.
 
 ## What would make it a failure
 
@@ -42,25 +41,19 @@ A long menu is better than any of these, so whenever the plugin cannot avoid the
 
 ```
 Subtitle languages
-  Shown to everyone:   [Portuguese ×] [English ×]  [+ add]
+  Show:   [Portuguese ×] [English ×]  [+ add]
   [✓] Also show tracks with no known language
-
-Exceptions
-  Person A             [Portuguese ×]              [remove]
-  [+ add a person]
 ```
 
 - Languages come from Jellyfin's own list, shown with their code because some names repeat (`zh-CN` and `zh-Hans` are
   both "Chinese (Simplified)").
-- An empty global list hides nothing, so a new installation changes nothing.
-- An exception replaces the global list for that person. It does not add to it. **(proposed)** An exception with no
-  languages hides nothing for that person.
-- The checkbox is ticked by default and applies to everyone, including people with an exception.
+- An empty list hides nothing, so a new installation changes nothing.
+- The checkbox is ticked by default.
 - There is no setting for forced tracks. They follow the same rule as any other.
 
 ### Which tracks are shown
 
-A subtitle track is shown if its language is on the person's list, or if it has no known language and the checkbox is
+A subtitle track is shown if its language is on the list, or if it has no known language and the checkbox is
 ticked. Nothing else is considered. If nothing qualifies, the menu offers only "Off".
 
 | Choice | Shows |
@@ -129,7 +122,7 @@ app does not start the film until that finishes.** On a disk that reads 215 MB/s
 nearly 5 minutes for 60 GB. So the plugin extracts them in advance:
 
 - A scheduled task uses Jellyfin's own extraction (`ISubtitleEncoder.ExtractAllExtractableSubtitles`) and cache. It
-  handles only titles whose tracks would shift for at least one person, and skips those already prepared.
+  handles only titles whose tracks would shift, and skips those already prepared.
 - **(proposed)** It runs after each library scan, when the plugin's settings change, and once a night. As with any
   Jellyfin task, an administrator can change the schedule, run it by hand or turn it off.
 - The plugin records the size and date of each file it prepared, and keeps the record across restarts. A title counts as
@@ -165,7 +158,7 @@ and Apple TV) also count tracks, so relabelling alone would show the wrong langu
 - **TV app, new titles:** the full list is shown until the title has been prepared.
 - **TV app, image subtitles:** a title keeps its full list if a visible image track comes after a hidden one.
 - **Subtitle manager in the web app:** it reads the same list, so hidden tracks do not appear there. An administrator
-  who wants to delete a hidden external subtitle has to give themselves an exception that shows it.
+  who wants to delete a hidden external subtitle has to add its language to the list first.
 - **Open pages:** an app may keep using a list it already loaded until the page is refreshed.
 - **Requests for a title's streams without its media sources:** Jellyfin does not pass the user in this case, so the
   list is not filtered. No tested app builds its menu this way.
@@ -190,7 +183,7 @@ subtitles showed their own track number. In the first four rows, every track in 
 - **No added transcoding on the TV:** styled, MP4 and image samples played the same way with the filter on and off. The
   app has the server draw styled subtitles into the video by default, with or without the plugin.
 - **Relabelling alone on the TV fails:** it showed Spanish when Brazilian Portuguese was chosen, and Arabic for English.
-- **Server rules:** app recognition, exceptions, the empty list, the unknown-language checkbox and regional codes all
+- **Server rules:** app recognition, the empty list, the unknown-language checkbox and regional codes all
   behaved as described here. 50 combinations of film, mode and preferred language never started on a hidden track.
 
 Limits of these tests:
@@ -218,14 +211,14 @@ transcoding:
 Also check image, styled and MP4 subtitles, a remembered track that is now hidden, each subtitle mode, a server restart,
 a replaced file, and playing on to the next episode.
 
-Automated tests cover the matching rules, exceptions, the empty list, relabelling, the choice of app treatment, the TV
+Automated tests cover the matching rules, the empty list, relabelling, the choice of app treatment, the TV
 app rules and the record of prepared titles.
 
 Before the first release, repeat the checks on a real Android TV and a real Android phone.
 
 ## First release
 
-**(proposed)** The first release is the whole feature: filtering, exceptions, the settings page, the preparation task, a
+**(proposed)** The first release is the whole feature: filtering, the settings page, the preparation task, a
 README that lists the tested apps and the limitations, and a plugin repository address, so that it installs and updates
 from Jellyfin's dashboard.
 
