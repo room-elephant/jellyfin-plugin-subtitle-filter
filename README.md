@@ -1,5 +1,11 @@
 # Subtitle Filter
 
+> [!WARNING]
+> # 🚧 Still being tested
+>
+> **This plugin is not ready for general use, and there is no release yet**, so the install steps below do not work yet.
+> It has not been fully tested on real TVs and phones.
+
 A Jellyfin server plugin that hides the subtitle languages nobody in the house reads.
 
 Many files carry dozens of embedded subtitle tracks, and Jellyfin lists them all in the player's menu. Removing them from
